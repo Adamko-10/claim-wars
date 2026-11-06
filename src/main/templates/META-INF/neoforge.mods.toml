@@ -1,0 +1,61 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+[[mixins]]
+config = "cotcwar.mixins.json"
+
+[[mixins]]
+config = "cotcwar.compat.mixins.json"
+
+[[mixins]]
+config = "cotcwar.pnc.mixins.json"
+
+[[mixins]]
+config = "cotcwar.tombstone.mixins.json"
+
+[[mixins]]
+config = "cotcwar.teleports.mixins.json"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+authors = "${mod_authors}"
+description = '''
+Opt-in wars between FTB Teams, enforced on top of FTB Chunks claims. Every team starts Peaceful: nobody can hurt its
+players or pets, and its claims stay protected. A team can go Open and declare war on another Open team; after a
+preparation period the two teams can fight anywhere outside server-team zones, and explosions (TNT, cannons, one nuke per
+war) can break into the enemy's claims while one of its members is online. Wars end by surrender, mutual peace or time
+out, followed by a truce. Combat logging kills, and teleporting is blocked for a while after a hit. Machines (Create,
+Aeronautics, PneumaticCraft...) can't get round claims. Requires FTB Teams and FTB Chunks; everything else is optional.
+Configure it in cotcwar-common.toml.
+'''
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "ftbteams"
+type = "required"
+versionRange = "[2101.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "ftbchunks"
+type = "required"
+versionRange = "[2101.1,)"
+ordering = "AFTER"
+side = "BOTH"

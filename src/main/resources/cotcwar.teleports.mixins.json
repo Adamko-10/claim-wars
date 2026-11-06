@@ -1,0 +1,21 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.cotc.cotcwar.mixin.compat.teleport",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ArchaionTeleporterMixin",
+    "EnderscapeMirrorMixin",
+    "EssentialsTeleporterMixin",
+    "MineColoniesScrollMixin",
+    "MineColoniesTeleportMixin",
+    "NeovitaeElevatorMixin",
+    "NeovitaePillarMixin",
+    "NeovitaeRiftMixin",
+    "NeovitaeSigilMixin",
+    "NeovitaeTeleposerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

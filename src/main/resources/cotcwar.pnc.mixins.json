@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.cotc.cotcwar.mixin.compat.pnc",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "DroneAIBlockInteractionMixin",
+    "DroneAIEntityImportMixin",
+    "DroneEntityMixin",
+    "HackManagerMixin",
+    "VortexEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

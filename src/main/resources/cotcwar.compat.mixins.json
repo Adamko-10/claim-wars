@@ -1,0 +1,25 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.cotc.cotcwar.mixin.compat",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlockBreakingKineticBlockEntityMixin",
+    "BlockBreakingMovementBehaviourMixin",
+    "BlockMovementChecksMixin",
+    "ContraptionColliderMixin",
+    "ContraptionMixin",
+    "DefaultFluidCompatMixin",
+    "GatlingBreakerItemMixin",
+    "HarvesterMovementBehaviourMixin",
+    "MultiMiningServerManagerMixin",
+    "PhysicsAssemblerBlockEntityMixin",
+    "RollerMovementBehaviourMixin",
+    "SchematicannonBlockEntityMixin",
+    "SimAssemblyContraptionMixin",
+    "SimAssemblyHelperMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

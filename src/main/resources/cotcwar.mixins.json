@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.cotc.cotcwar.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlockCapabilityMixin",
+    "BlockEntityTickMixin",
+    "PlayerCanHarmMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
