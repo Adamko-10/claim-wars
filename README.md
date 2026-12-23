@@ -1,5 +1,7 @@
 # CoTC War
 
+💬 Join my Discord server for leaks and news about my mods: https://discord.gg/9QCUsCKyFf
+
 Opt-in wars between FTB Teams, for any NeoForge 1.21.1 server running **FTB Teams + FTB Chunks** (and optionally Create,
 Aeronautics and friends). MIT licensed.
 
