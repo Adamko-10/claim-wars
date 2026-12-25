@@ -1,7 +1,7 @@
 plugins {
     id 'java'
     id 'eclipse'
-    id 'net.neoforged.moddev' version '2.0.144'
+    id 'net.neoforged.moddev' version '2.0.150'
 }
 
 version = mod_version
@@ -10,32 +10,111 @@ base.archivesName = mod_id
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// FTB Teams, FTB Chunks and their two libraries: from libs/ when all four lie there, else from their Maven repositories.
+def ftbJars = ['ftb-teams-*.jar', 'ftb-chunks-*.jar', 'ftb-library-*.jar', 'architectury-*.jar'].collect { pattern ->
+    fileTree(dir: 'libs', include: pattern).files.toList()
+}
+def ftbIsLocal = ftbJars.every { it.size() == 1 }
+
+// -PcompatFromRelease: the classes for optional mods (Create, PneumaticCraft, Waystones...) are not compiled but taken, unchanged,
+// from the released 0.3.1 jar (libs/claim-wars-0.3.1.jar), for a computer that doesn't have all of those mods. The hook for FTB
+// Essentials names none of its classes and is always compiled.
+def compatFromRelease = providers.gradleProperty('compatFromRelease').isPresent()
+def releasedJar = file('libs/claim-wars-0.3.1.jar')
+def compatClasses = ['CannonShots', 'PncCompat', 'SableShips', 'WaystoneLock']
+def essentialsHook = 'dev/cotc/cotcwar/mixin/compat/teleport/EssentialsTeleporterMixin'
+if (compatFromRelease && !releasedJar.exists()) {
+    throw new GradleException("-PcompatFromRelease needs the released Claim Wars 0.3.1 as ${releasedJar}")
+}
+// -PessentialsJar=<file>: the FTB Essentials the test server runs with. Without it the tests in EssentialsTests can't run.
+def essentialsJar = providers.gradleProperty('essentialsJar')
+
 repositories {
     mavenCentral()
-    maven { name = 'FTB'; url = 'https://maven.ftb.dev/releases' }
-    maven { name = 'Architectury'; url = 'https://maven.architectury.dev' }
+    if (!ftbIsLocal) {
+        maven { name = 'FTB'; url = 'https://maven.ftb.dev/releases' }
+        maven { name = 'Architectury'; url = 'https://maven.architectury.dev' }
+    }
 }
+
+sourceSets {
+    // The automatic server tests: compiled against the mod, never part of the released jar.
+    gametest { compileClasspath += main.output }
+}
+configurations { gametestImplementation.extendsFrom implementation }
 
 neoForge {
     version = project.neo_version
-    runs {
-        client { client() }
-        server { server(); programArgument '--nogui' }
+    addModdingDependenciesTo sourceSets.gametest
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+        // The same mod with the tests added; only the test server loads it.
+        "${mod_id}_tests" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
+        }
     }
-    mods { "${mod_id}" { sourceSet sourceSets.main } }
+    runs {
+        client {
+            client()
+            loadedMods = [mods."${mod_id}"]
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            loadedMods = [mods."${mod_id}"]
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            gameDirectory = file('run/gametest')
+            loadedMods = [mods."${mod_id}_tests"]
+        }
+    }
+}
+
+if (compatFromRelease) {
+    sourceSets.main.java.exclude { f ->
+        f.path.startsWith('dev/cotc/cotcwar/mixin/compat/') && !f.directory && f.path != essentialsHook + '.java' }
+    compatClasses.each { sourceSets.main.java.exclude "dev/cotc/cotcwar/compat/${it}.java" }
+}
+def oldCompat = tasks.register('oldCompat', Sync) {
+    description = 'Takes the unchanged classes for optional mods out of the released jar.'
+    from(zipTree(releasedJar)) {
+        include 'dev/cotc/cotcwar/mixin/compat/**/*.class'
+        exclude essentialsHook + '.class'
+        compatClasses.each {
+            include "dev/cotc/cotcwar/compat/${it}.class"
+            include "dev/cotc/cotcwar/compat/${it}\$*.class"
+        }
+        includeEmptyDirs = false
+    }
+    into layout.buildDirectory.dir('oldCompat')
 }
 
 dependencies {
     // Required at runtime (see neoforge.mods.toml): FTB Teams + FTB Chunks (+ their libraries).
-    implementation "dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}"
-    implementation "dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}"
-    implementation "dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}"
-    implementation "dev.architectury:architectury-neoforge:${architectury_version}"
+    if (ftbIsLocal) {
+        implementation files(ftbJars.flatten())
+    } else {
+        implementation "dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}"
+        implementation "dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}"
+        implementation "dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}"
+        implementation "dev.architectury:architectury-neoforge:${architectury_version}"
+    }
+    if (essentialsJar.isPresent()) {
+        runtimeOnly files(essentialsJar.get())
+    }
 
-    // Optional integrations (Create, Aeronautics/Simulated/Sable, Create Big Cannons, PneumaticCraft, Waystones, Tombstone,
-    // MineColonies, Enderscape, Neo Vitae, Archaion, FTB Essentials...) are compiled against local jars and never bundled.
-    // Drop them into libs/ (see libs/README.txt). They are not needed at runtime.
-    compileOnly fileTree(dir: 'libs', include: '*.jar')
+    if (compatFromRelease) {
+        compileOnly files(oldCompat)
+    } else {
+        // Optional integrations (Create, Aeronautics/Simulated/Sable, Create Big Cannons, PneumaticCraft, Waystones, Tombstone,
+        // MineColonies, Enderscape, Neo Vitae, Archaion...) are compiled against local jars and never bundled.
+        // Drop them into libs/ (see libs/README.txt). They are not needed at runtime.
+        compileOnly fileTree(dir: 'libs', include: '*.jar', excludes: ['claim-wars-*.jar', 'ftb-teams-*.jar', 'ftb-chunks-*.jar',
+                'ftb-library-*.jar', 'architectury-*.jar'])
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -43,13 +122,35 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs << '-Xmaxerrs' << '500'
 }
 
-tasks.named('processResources', ProcessResources).configure {
-    var props = [minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+// Fills the placeholders of src/main/templates/META-INF/neoforge.mods.toml. Without this task the jar has no such file and is no mod.
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def props = [minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
                  neo_version: neo_version, neo_version_range: neo_version_range,
                  loader_version_range: loader_version_range, mod_id: mod_id, mod_name: mod_name,
                  mod_license: mod_license, mod_version: mod_version, mod_authors: mod_authors]
     inputs.properties props
-    filesMatching(['META-INF/neoforge.mods.toml']) { expand props }
+    expand props
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+sourceSets.main.resources.srcDir generateModMetadata
+if (compatFromRelease) {
+    sourceSets.main.resources.srcDir oldCompat
+}
+neoForge.ideSyncTask generateModMetadata
+
+tasks.named('jar', Jar) {
+    archiveFileName = "Claim Wars ${mod_version} [NeoForge ${minecraft_version}].jar"
+    manifest { attributes(['Implementation-Title': mod_name, 'Implementation-Version': mod_version]) }
 }
 
-tasks.withType(Jar).configureEach { manifest { attributes(['Implementation-Version': project.version]) } }
+// A server that dies while loading still ends with code 0, so Gradle alone would call that a passed test run.
+tasks.named('runGameTestServer') {
+    def serverLog = file('run/gametest/logs/latest.log')
+    doFirst { serverLog.delete() }
+    doLast {
+        def passed = serverLog.exists() ? serverLog.text.find(/All \d+ required tests passed/) : null
+        if (passed == null) throw new GradleException("The server tests did not pass or never ran: see ${serverLog}")
+        println passed
+    }
+}
